@@ -28,12 +28,73 @@
   @media (pointer:coarse){.touch{display:flex}}
   .spin-note{background:rgba(18,13,8,.9);border:1px solid rgba(232,179,75,.25);
              border-radius:12px;padding:.8rem 1rem;margin-top:1rem;font-size:.92rem}
+  #top-screen{display:none}
+  /* ---- DS nostalgia theme: dual-screen shell, light panels, pixel sky ---- */
+  body.ds{background:linear-gradient(#8fd0f5,#d8f2ff 55%,#b8e6c8);color:#20304a}
+  body.ds a{color:#0058c8}
+  body.ds h1{font-family:"Courier New",monospace;letter-spacing:.04em;color:#20304a;
+             text-shadow:2px 2px 0 #fff}
+  body.ds .wrap{background:#f4f6f8;border:3px solid #9aa8b8;border-radius:22px;
+                padding:14px 16px 18px;box-shadow:0 10px 28px rgba(32,48,74,.35),
+                inset 0 2px 0 #fff}
+  body.ds #top-screen{display:block;position:relative;overflow:hidden;height:118px;
+    border:3px solid #40506a;border-radius:10px;margin:.4rem 0 0;
+    background:linear-gradient(#5db9f5 0 58%,#8fd86a 58% 78%,#c87838 78%)}
+  body.ds #top-screen .cloud{position:absolute;width:64px;height:16px;background:#fff;
+    border-radius:8px;opacity:.95;animation:drift 26s linear infinite}
+  body.ds #top-screen .cloud::after{content:"";position:absolute;left:14px;top:-9px;
+    width:34px;height:18px;background:#fff;border-radius:9px}
+  body.ds #top-screen .hill{position:absolute;bottom:22px;width:150px;height:56px;
+    background:#3fae4a;border-radius:75px 75px 0 0}
+  body.ds #top-screen .blocks{position:absolute;right:14px;bottom:26px;
+    font-size:26px;letter-spacing:2px}
+  body.ds #top-screen .caption{position:absolute;left:12px;top:8px;color:#fff;
+    font-family:"Courier New",monospace;font-weight:700;font-size:15px;
+    text-shadow:2px 2px 0 rgba(32,48,74,.65)}
+  @keyframes drift{from{transform:translateX(-90px)}to{transform:translateX(680px)}}
+  .hinge{display:none}
+  body.ds .hinge{display:block;height:12px;margin:8px -4px;background:linear-gradient(#c8d2de,#8a99ac);
+    border-radius:6px;border:1px solid #7a8aa0}
+  body.ds .side h2{color:#40506a;font-family:"Courier New",monospace}
+  body.ds .panel{background:#fff;border:2px solid #7a9cc8;border-radius:8px;
+                 box-shadow:inset 0 0 0 2px #d8ecff}
+  body.ds .num{color:#c82828;font-family:"Courier New",monospace}
+  body.ds #board{background:#182038;border:3px solid #40506a;border-radius:4px}
+  body.ds #overlay{color:#c82828;font-family:"Courier New",monospace}
+  body.ds .keys{color:#40506a}
+  body.ds .keys b{background:#fff;border-color:#7a9cc8;color:#20304a}
+  body.ds .spin-note{background:#fff;border:2px solid #7a9cc8;color:#20304a}
+  body.ds .touch button{background:#fff;color:#20304a;border:2px solid #7a9cc8}
+  .theme-bar{text-align:center;margin:.3rem 0}
+  .theme-bar button,.theme-bar select{font-size:.95rem;padding:.4em .9em;border-radius:8px;
+    cursor:pointer;border:1px solid rgba(232,179,75,.5);background:#2a2115;color:#f0e6d6}
+  body.ds .theme-bar button,body.ds .theme-bar select{background:#fff;color:#20304a;
+    border:2px solid #7a9cc8;font-weight:700}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>🧱 俄罗斯方块 · T-Spin 版</h1>
   <p><a href="./">← 回到《沙丘3》票房页</a></p>
+  <div class="theme-bar">
+    <button id="btn-theme">🎮 DS 怀旧风</button>
+    <label>手感
+      <select id="handling">
+        <option value="modern">现代跟手</option>
+        <option value="ds">DS 原味</option>
+        <option value="classic">经典</option>
+      </select>
+    </label>
+  </div>
+  <div id="top-screen">
+    <div class="caption">★ STANDARD ★ VS ★</div>
+    <div class="cloud" style="top:26px"></div>
+    <div class="cloud" style="top:52px;animation-delay:-13s"></div>
+    <div class="hill" style="left:36px"></div>
+    <div class="hill" style="left:330px;height:40px"></div>
+    <div class="blocks">🟦🟨🟪🟩</div>
+  </div>
+  <div class="hinge"></div>
   <div id="overlay"></div>
   <div class="game">
     <div class="side">
@@ -107,6 +168,6 @@
     另外还有 7-bag 出块、暂存、幽灵块、锁定延迟、Back-to-Back ×1.5 和连击奖励。
   </div>
 </div>
-<script src="tetris.js?v=5"></script>
+<script src="tetris.js?v=6"></script>
 </body>
 </html>

@@ -24,9 +24,10 @@ const COLS = 10;
 const ROWS = 22;          // 20 visible + 2 buffer rows on top
 const HIDDEN = 2;
 
+// Guideline colors in the bright, saturated shades of the DS era.
 const COLORS = {
-  I: '#31c7ef', J: '#5a65ad', L: '#ef7921', O: '#f7d308',
-  S: '#42b642', T: '#ad4d9c', Z: '#ef2029', G: '#8a8a92',
+  I: '#00c8f0', J: '#3050e8', L: '#f08000', O: '#f8d000',
+  S: '#28c840', T: '#a838c8', Z: '#e82828', G: '#9898a0',
 };
 
 // SRS spawn orientations and rotations. Cells are [x, y], y pointing down,
@@ -284,7 +285,14 @@ if (typeof document !== 'undefined') {
 
   const LOCK_DELAY = 500;      // ms on the ground before locking
   const MAX_LOCK_RESETS = 15;
-  const DAS = 150, ARR = 35;   // delayed auto shift / auto repeat rate (ms)
+  // Handling presets (DAS delay / ARR repeat, ms). "ds" is the original
+  // Tetris DS timing: 11 frames DAS, 5 frames ARR at 60 fps.
+  const HANDLING = {
+    modern: [120, 10],
+    ds: [183, 83],
+    classic: [150, 35],
+  };
+  let DAS = 120, ARR = 10;
 
   let board, queue, current, hold, canHold, score, lines, level, combo, b2b;
   let gameOver, paused, started, lastMove, lastKickIndex, lastKick;
@@ -529,7 +537,7 @@ if (typeof document !== 'undefined') {
     const pendingEl = $('pending');
     if (pendingEl) pendingEl.textContent = pendingTotal();
     drawPreview(holdCanvas, hold, canHold ? 1 : 0.35);
-    drawPreview(nextCanvas, null, 1, queue.slice(0, 5));
+    drawPreview(nextCanvas, null, 1, queue.slice(0, 6)); // DS showed 6
     drawOpponent();
   }
 
@@ -752,13 +760,43 @@ if (typeof document !== 'undefined') {
     }
   }
 
+  function shade(hex, factor) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, Math.round(((n >> 16) & 255) * factor));
+    const g = Math.min(255, Math.round(((n >> 8) & 255) * factor));
+    const b = Math.min(255, Math.round((n & 255) * factor));
+    return `rgb(${r},${g},${b})`;
+  }
+
+  // Glossy beveled mino, DS style: bright top/left edges, dark
+  // bottom/right edges, lighter inner face with a white sparkle.
   function drawCell(ctx, x, y, size, color, alpha) {
     ctx.save();
     ctx.globalAlpha = alpha == null ? 1 : alpha;
+    const px = x * size, py = y * size;
+    const edge = Math.max(2, Math.round(size * 0.14));
+    ctx.fillStyle = shade(color, 0.55);
+    ctx.fillRect(px, py, size, size);
+    ctx.fillStyle = shade(color, 1.45);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + size, py);
+    ctx.lineTo(px + size - edge, py + edge);
+    ctx.lineTo(px + edge, py + edge);
+    ctx.lineTo(px + edge, py + size - edge);
+    ctx.lineTo(px, py + size);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = color;
-    ctx.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-    ctx.fillStyle = 'rgba(255,255,255,.28)';
-    ctx.fillRect(x * size + 1, y * size + 1, size - 2, 4);
+    ctx.fillRect(px + edge, py + edge, size - 2 * edge, size - 2 * edge);
+    ctx.fillStyle = shade(color, 1.25);
+    const inner = size - 2 * edge;
+    ctx.fillRect(px + edge + inner * 0.18, py + edge + inner * 0.18,
+                 inner * 0.64, inner * 0.64);
+    if (size >= 16) {
+      ctx.fillStyle = 'rgba(255,255,255,.85)';
+      ctx.fillRect(px + edge + 2, py + edge + 2, 3, 3);
+    }
     ctx.restore();
   }
 
@@ -782,9 +820,10 @@ if (typeof document !== 'undefined') {
   }
 
   function draw() {
-    bctx.fillStyle = '#101018';
+    bctx.fillStyle = document.body.classList.contains('ds')
+      ? '#182038' : '#101018';
     bctx.fillRect(0, 0, boardCanvas.width, boardCanvas.height);
-    bctx.strokeStyle = 'rgba(255,255,255,.06)';
+    bctx.strokeStyle = 'rgba(255,255,255,.09)';
     for (let x = 1; x < COLS; x++) {
       bctx.beginPath(); bctx.moveTo(x * CELL, 0);
       bctx.lineTo(x * CELL, boardCanvas.height); bctx.stroke();
@@ -940,6 +979,32 @@ if (typeof document !== 'undefined') {
       setVersusStatus('链接已复制，发给对方吧');
     }
   });
+
+  // Theme (DS nostalgia by default) and handling preset, both remembered.
+  function applyTheme(theme) {
+    document.body.classList.toggle('ds', theme === 'ds');
+    localStorage.setItem('tetris-theme', theme);
+    const btn = $('btn-theme');
+    if (btn) btn.textContent = theme === 'ds' ? '🏜️ 沙丘风' : '🎮 DS 怀旧风';
+  }
+  applyTheme(localStorage.getItem('tetris-theme') || 'ds');
+  bind('btn-theme', () => {
+    applyTheme(document.body.classList.contains('ds') ? 'dune' : 'ds');
+  });
+  const handlingSelect = $('handling');
+  function applyHandling(name) {
+    const preset = HANDLING[name] || HANDLING.modern;
+    DAS = preset[0];
+    ARR = preset[1];
+    localStorage.setItem('tetris-handling', name);
+    if (handlingSelect) handlingSelect.value = name;
+  }
+  applyHandling(localStorage.getItem('tetris-handling') || 'modern');
+  if (handlingSelect) {
+    handlingSelect.addEventListener('change', () => {
+      applyHandling(handlingSelect.value);
+    });
+  }
 
   board = emptyBoard();
   queue = []; refillQueue();
