@@ -295,6 +295,7 @@ if (typeof document !== 'undefined') {
   let DAS = 120, ARR = 10;
   let showGhost = false;   // landing projection off by default (user pref)
   let nextCount = 1;       // show only one next piece by default
+  let softMs = 50;         // ms per row while soft dropping
 
   let board, queue, current, hold, canHold, score, lines, level, combo, b2b;
   let gameOver, paused, started, lastMove, lastKickIndex, lastKick;
@@ -396,6 +397,7 @@ if (typeof document !== 'undefined') {
   }
 
   function softDropStep() {
+    if (!started || paused || gameOver) return false;
     const moved = tryMove(board, current, 0, 1);
     if (moved) {
       current = moved;
@@ -871,8 +873,14 @@ if (typeof document !== 'undefined') {
           }
         }
       }
+      // Flash while grounded so the lock moment is predictable.
+      const lockAlpha = (grounded() && lockTimer > 200)
+        ? (Math.floor(performance.now() / 120) % 2 ? 0.45 : 1)
+        : 1;
       for (const [x, y] of cellsOf(current)) {
-        if (y >= HIDDEN) drawCell(bctx, x, y - HIDDEN, CELL, COLORS[current.type]);
+        if (y >= HIDDEN) {
+          drawCell(bctx, x, y - HIDDEN, CELL, COLORS[current.type], lockAlpha);
+        }
       }
     }
     if (actionText && performance.now() < actionUntil) {
@@ -952,6 +960,7 @@ if (typeof document !== 'undefined') {
 
     padDir = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
     padSoft = pressed(13);
+    if (justPressed(13)) { softDropStep(); dropAcc = 0; }
 
     // User's mapping, everything else unmapped:
     // D-pad up = hard drop, □ = rotate left, ✕ = rotate right,
@@ -1000,7 +1009,8 @@ if (typeof document !== 'undefined') {
     if (started && !paused && !gameOver) {
       handleAutoShift(now);
       const soft = keys.ArrowDown || keys.KeyS || padSoft;
-      const interval = soft ? Math.min(gravityInterval(), 50) : gravityInterval();
+      const interval = soft ? Math.min(gravityInterval(), softMs)
+                            : gravityInterval();
       dropAcc += dt;
       while (dropAcc >= interval) {
         dropAcc -= interval;
@@ -1032,6 +1042,12 @@ if (typeof document !== 'undefined') {
     if (!started && !versus.active &&
         (e.code === 'Enter' || e.code === 'Space')) { reset(); return; }
     switch (e.code) {
+      case 'ArrowDown': case 'KeyS':
+        // Tap = one precise row (for easing into a T-spin slot);
+        // holding continues at the soft-drop speed.
+        softDropStep();
+        dropAcc = 0;
+        break;
       case 'ArrowUp': case 'KeyX': rotate(1); break;
       case 'KeyZ': rotate(-1); break;
       case 'Space': hardDrop(); break;
@@ -1104,6 +1120,15 @@ if (typeof document !== 'undefined') {
   if (handlingSelect) {
     handlingSelect.addEventListener('change', () => {
       applyHandling(handlingSelect.value);
+    });
+  }
+  const softSelect = $('opt-soft');
+  softMs = +(localStorage.getItem('tetris-soft') || 50);
+  if (softSelect) {
+    softSelect.value = String(softMs);
+    softSelect.addEventListener('change', () => {
+      softMs = +softSelect.value;
+      localStorage.setItem('tetris-soft', String(softMs));
     });
   }
   const ghostToggle = $('opt-ghost');
