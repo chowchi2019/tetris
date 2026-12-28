@@ -3,7 +3,7 @@
 const assert = require('assert');
 const {
   emptyBoard, tryRotate, detectSpin, baseScore, isDifficult,
-  clearLines, shuffledBag, ROWS,
+  clearLines, shuffledBag, attackFor, mulberry32, applyGarbage, ROWS,
 } = require('./tetris.js');
 
 let passed = 0;
@@ -131,6 +131,46 @@ check('line clear collapses rows', () => {
 check('7-bag contains each piece exactly once', () => {
   const bag = shuffledBag(Math.random);
   assert.deepStrictEqual([...bag].sort(), ['I', 'J', 'L', 'O', 'S', 'T', 'Z']);
+});
+
+check('versus attack table', () => {
+  assert.strictEqual(attackFor(null, 1, false, 0, false), 0);   // single
+  assert.strictEqual(attackFor(null, 2, false, 0, false), 1);   // double
+  assert.strictEqual(attackFor(null, 4, false, 0, false), 4);   // Tetris
+  assert.strictEqual(attackFor(null, 4, true, 0, false), 5);    // B2B Tetris
+  assert.strictEqual(attackFor({ kind: 'tspin' }, 2, false, 0, false), 4);
+  assert.strictEqual(attackFor({ kind: 'tspin' }, 3, true, 0, false), 7);
+  assert.strictEqual(attackFor({ kind: 'mini' }, 1, false, 0, false), 0);
+  assert.strictEqual(attackFor({ kind: 'mini' }, 2, false, 0, false), 1);
+  assert.strictEqual(attackFor(null, 2, false, 3, false), 3);   // double + combo
+  assert.strictEqual(attackFor(null, 1, false, 0, true), 10);   // perfect clear
+});
+
+check('seeded RNG gives both players the same piece sequence', () => {
+  const seqA = [], seqB = [];
+  const rngA = mulberry32(12345), rngB = mulberry32(12345);
+  for (let i = 0; i < 5; i++) seqA.push(...shuffledBag(rngA));
+  for (let i = 0; i < 5; i++) seqB.push(...shuffledBag(rngB));
+  assert.deepStrictEqual(seqA, seqB);
+  const rngC = mulberry32(999);
+  assert.notDeepStrictEqual(shuffledBag(rngC), seqA.slice(0, 7));
+});
+
+check('garbage rises from the bottom with one hole', () => {
+  const board = emptyBoard();
+  board[ROWS - 1][0] = 'T';
+  const { board: after, toppedOut } = applyGarbage(board, 2, 5);
+  assert.strictEqual(toppedOut, false);
+  assert.strictEqual(after[ROWS - 3][0], 'T');        // pushed up 2
+  assert.strictEqual(after[ROWS - 1][5], null);       // hole
+  assert.strictEqual(after[ROWS - 1][4], 'G');
+  assert.strictEqual(after[ROWS - 2][5], null);
+});
+
+check('garbage pushing the stack out of the top is a top-out', () => {
+  const board = emptyBoard();
+  board[0][0] = 'T';
+  assert.strictEqual(applyGarbage(board, 1, 5).toppedOut, true);
 });
 
 console.log(`\n${passed} tests passed`);

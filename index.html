@@ -52,7 +52,30 @@
       <div class="panel"><span class="num" id="level">1</span> · <span class="num" id="lines">0</span></div>
       <h2>Spin 次数</h2>
       <div class="panel"><div class="num" id="spins">0</div></div>
+      <h2>待接收垃圾行</h2>
+      <div class="panel"><div class="num" id="pending" style="color:#ef2029">0</div></div>
+      <h2>对手</h2>
+      <div class="panel"><canvas id="opponent"></canvas></div>
     </div>
+  </div>
+  <div class="spin-note" style="text-align:center">
+    <b>⚔️ 双人对战</b>
+    <p id="versus-status" style="min-height:1.6em;margin:.4em 0"></p>
+    <p style="margin:.4em 0">
+      <button id="btn-create-room" style="font-size:1rem;padding:.5em 1.2em;border-radius:10px;cursor:pointer;background:#ad4d9c;color:#fff;border:none;font-weight:700">创建对战房间</button>
+      <input id="room-code" placeholder="房间码" maxlength="6"
+             style="font-size:1rem;padding:.5em;width:6.5em;border-radius:10px;border:1px solid rgba(232,179,75,.4);background:#101018;color:#f0e6d6;text-transform:uppercase">
+      <button id="btn-join-room" style="font-size:1rem;padding:.5em 1.2em;border-radius:10px;cursor:pointer;background:#2a2115;color:#f0e6d6;border:1px solid rgba(232,179,75,.4);font-weight:700">加入</button>
+      <button id="btn-rematch" style="display:none;font-size:1rem;padding:.5em 1.2em;border-radius:10px;cursor:pointer;background:#42b642;color:#fff;border:none;font-weight:700">再来一局</button>
+    </p>
+    <p style="margin:.4em 0">
+      <input id="room-link" readonly style="display:none;width:78%;font-size:.9rem;padding:.45em;border-radius:8px;border:1px solid rgba(232,179,75,.4);background:#101018;color:#f0e6d6">
+      <button id="btn-copy-link" style="font-size:.95rem;padding:.45em 1em;border-radius:8px;cursor:pointer;background:#2a2115;color:#f0e6d6;border:1px solid rgba(232,179,75,.4)">复制邀请链接</button>
+    </p>
+    <p style="margin:.4em 0;color:#d8c9a8;font-size:.9rem">
+      两人同种子出块。双消送 1 行、三消 2 行、四消 4 行、T-Spin 单/双/三消送 2/4/6 行，
+      B2B 和连击有加成；自己的攻击先抵消待接收垃圾行，剩下的在方块不消行锁定时顶上来。
+    </p>
   </div>
   <div class="touch">
     <button id="btn-left">←</button>

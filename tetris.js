@@ -26,7 +26,7 @@ const HIDDEN = 2;
 
 const COLORS = {
   I: '#31c7ef', J: '#5a65ad', L: '#ef7921', O: '#f7d308',
-  S: '#42b642', T: '#ad4d9c', Z: '#ef2029',
+  S: '#42b642', T: '#ad4d9c', Z: '#ef2029', G: '#8a8a92',
 };
 
 // SRS spawn orientations and rotations. Cells are [x, y], y pointing down,
@@ -222,11 +222,54 @@ function shuffledBag(rng) {
   return bag;
 }
 
+// Versus garbage attack table (Guideline): rows sent per clear, before
+// back-to-back (+1) and combo bonuses. Perfect clear sends 10.
+const ATTACK_NORMAL = [0, 0, 1, 2, 4];
+const ATTACK_TSPIN = [0, 2, 4, 6];
+const ATTACK_MINI = [0, 0, 1, 2];
+const COMBO_ATTACK = [0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 5];
+
+function attackFor(spin, lines, b2bBonus, combo, perfectClear) {
+  if (perfectClear) return 10;
+  let attack;
+  if (spin && spin.kind === 'tspin') attack = ATTACK_TSPIN[lines];
+  else if (spin) attack = ATTACK_MINI[lines];
+  else attack = ATTACK_NORMAL[lines];
+  if (b2bBonus) attack += 1;
+  if (combo > 0) attack += COMBO_ATTACK[Math.min(combo, COMBO_ATTACK.length - 1)];
+  return attack;
+}
+
+// Deterministic RNG so both versus players get the same piece sequence.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Raise `rows` garbage rows (grey, one hole column) from the bottom.
+// Returns { board, toppedOut }.
+function applyGarbage(board, rows, hole) {
+  if (rows <= 0) return { board, toppedOut: false };
+  const toppedOut = board.slice(0, rows).some(row => row.some(cell => cell));
+  const kept = board.slice(rows).map(row => row.slice());
+  for (let i = 0; i < rows; i++) {
+    const row = Array(COLS).fill('G');
+    row[hole] = null;
+    kept.push(row);
+  }
+  return { board: kept, toppedOut };
+}
+
 const api = {
   COLS, ROWS, HIDDEN, COLORS, SHAPES, KICKS_JLSTZ, KICKS_I,
   emptyBoard, cellsOf, collides, tryMove, tryRotate,
   isOccupied, isImmobile, detectSpin, baseScore, isDifficult,
-  clearLines, shuffledBag,
+  clearLines, shuffledBag, attackFor, mulberry32, applyGarbage,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 
@@ -248,6 +291,16 @@ if (typeof document !== 'undefined') {
   let dropAcc, lockTimer, lockResets, lastTime, rafId, actionText, actionUntil;
   let spinCount, best = +(localStorage.getItem('tetris-best') || 0);
   const keys = {};
+  let rng = Math.random;
+  // Versus state. pendingGarbage is a queue of {lines, hole} batches.
+  let pendingGarbage = [];
+  const versus = {
+    active: false, room: null, player: 0, token: null,
+    ready: false, round: 0, localRound: 0, over: false, won: false,
+    outbox: [], nextEventId: 1, ack: 0, syncTimer: null, syncing: 0,
+    seq: 0, seenEvents: new Set(),
+    opponentBoard: null, statusText: '',
+  };
 
   function gravityInterval() {
     // Guideline gravity: seconds per row.
@@ -256,7 +309,7 @@ if (typeof document !== 'undefined') {
   }
 
   function refillQueue() {
-    while (queue.length < 14) queue.push(...shuffledBag(Math.random));
+    while (queue.length < 14) queue.push(...shuffledBag(rng));
   }
 
   function spawn(type) {
@@ -276,15 +329,21 @@ if (typeof document !== 'undefined') {
     canHold = true;
   }
 
-  function reset() {
+  function reset(seed) {
+    rng = (seed == null) ? Math.random : mulberry32(seed);
     board = emptyBoard();
     queue = []; refillQueue();
     hold = null; canHold = true;
     score = 0; lines = 0; level = 1; combo = -1; b2b = false;
     gameOver = false; paused = false; started = true;
     spinCount = 0; actionText = ''; actionUntil = 0;
+    pendingGarbage = [];
     nextPiece();
     updatePanel();
+  }
+
+  function pendingTotal() {
+    return pendingGarbage.reduce((sum, batch) => sum + batch.lines, 0);
   }
 
   function grounded() {
@@ -395,6 +454,32 @@ if (typeof document !== 'undefined') {
     if (spin) spinCount++;
     showAction(spin, cleared, b2bBonus, perfectClear);
 
+    if (versus.active && !versus.over) {
+      // Attack first cancels pending garbage, the rest is sent.
+      let attack = attackFor(spin, cleared, b2bBonus, combo, perfectClear);
+      while (attack > 0 && pendingGarbage.length) {
+        const cancel = Math.min(attack, pendingGarbage[0].lines);
+        pendingGarbage[0].lines -= cancel;
+        attack -= cancel;
+        if (pendingGarbage[0].lines === 0) pendingGarbage.shift();
+      }
+      if (attack > 0) {
+        queueVersusEvent({
+          type: 'attack', lines: attack,
+          hole: Math.floor(Math.random() * COLS),
+        });
+      }
+      // Garbage only rises on a placement that clears nothing.
+      if (cleared === 0 && pendingGarbage.length) {
+        for (const batch of pendingGarbage) {
+          const raised = applyGarbage(board, batch.lines, batch.hole);
+          board = raised.board;
+          if (raised.toppedOut) gameOver = true;
+        }
+        pendingGarbage = [];
+      }
+    }
+
     lines += cleared;
     level = Math.floor(lines / 10) + 1;
     if (score > best) {
@@ -403,6 +488,17 @@ if (typeof document !== 'undefined') {
     }
     if (!gameOver) nextPiece();
     updatePanel();
+    if (versus.active) {
+      if (gameOver && !versus.over) {
+        versus.over = true;
+        versus.won = false;
+        versus.ready = false;
+        queueVersusEvent({ type: 'lose' });
+        setVersusStatus('你输了 😢 点「再来一局」等对方确认');
+        showRematch(true);
+      }
+      syncVersus();
+    }
   }
 
   function showAction(spin, cleared, b2bBonus, perfectClear) {
@@ -430,8 +526,224 @@ if (typeof document !== 'undefined') {
     $('lines').textContent = lines;
     $('level').textContent = level;
     $('spins').textContent = spinCount;
+    const pendingEl = $('pending');
+    if (pendingEl) pendingEl.textContent = pendingTotal();
     drawPreview(holdCanvas, hold, canHold ? 1 : 0.35);
     drawPreview(nextCanvas, null, 1, queue.slice(0, 5));
+    drawOpponent();
+  }
+
+  /* ------------------------------ versus ------------------------------ */
+  const VERSUS_API = 'cgi-bin/versus.py';
+
+  function setVersusStatus(text) {
+    versus.statusText = text;
+    const el = $('versus-status');
+    if (el) el.textContent = text;
+  }
+
+  function showRematch(show) {
+    const el = $('btn-rematch');
+    if (el) el.style.display = show ? '' : 'none';
+  }
+
+  function queueVersusEvent(event) {
+    event.id = versus.nextEventId++;
+    versus.outbox.push(event);
+  }
+
+  function snapshotBoard() {
+    const grid = board.slice(HIDDEN).map(row => row.map(c => c || '.'));
+    if (started && !gameOver) {
+      for (const [x, y] of cellsOf(current)) {
+        if (y >= HIDDEN && y < ROWS && x >= 0 && x < COLS) {
+          grid[y - HIDDEN][x] = current.type;
+        }
+      }
+    }
+    return grid.map(row => row.join('')).join('');
+  }
+
+  async function versusRequest(body) {
+    const response = await fetch(VERSUS_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    return response.json();
+  }
+
+  async function createRoom() {
+    try {
+      const data = await versusRequest({ action: 'create' });
+      if (!data.ok) throw new Error(data.error || 'create failed');
+      enterRoom(data);
+      setVersusStatus('房间 ' + data.room + ' 已创建，把链接发给对方，等对方加入…');
+    } catch (err) {
+      setVersusStatus('创建房间失败：' + err.message);
+    }
+  }
+
+  async function joinRoom(code) {
+    try {
+      const data = await versusRequest({ action: 'join', room: code });
+      if (!data.ok) throw new Error(data.error || 'join failed');
+      enterRoom(data);
+      setVersusStatus('已加入房间 ' + data.room + '，马上开始…');
+    } catch (err) {
+      setVersusStatus('加入失败：' + err.message);
+    }
+  }
+
+  function enterRoom(data) {
+    versus.active = true;
+    versus.room = data.room;
+    versus.player = data.player;
+    versus.token = data.token;
+    versus.ready = true;
+    versus.over = false;
+    versus.won = false;
+    versus.round = data.round;
+    versus.localRound = 0;
+    versus.outbox = [];
+    versus.nextEventId = 1;
+    versus.ack = 0;
+    versus.seq = 0;
+    versus.seenEvents = new Set();
+    versus.opponentBoard = null;
+    started = false;
+    gameOver = false;
+    board = emptyBoard();
+    pendingGarbage = [];
+    showRematch(false);
+    const link = location.origin + location.pathname + '?room=' + data.room;
+    const linkEl = $('room-link');
+    if (linkEl) { linkEl.value = link; linkEl.style.display = ''; }
+    history.replaceState(null, '', '?room=' + data.room);
+    if (versus.syncTimer) clearInterval(versus.syncTimer);
+    versus.syncTimer = setInterval(syncVersus, 300);
+    syncVersus();
+    updatePanel();
+  }
+
+  function leaveVersus() {
+    versus.active = false;
+    versus.ready = false;
+    if (versus.syncTimer) clearInterval(versus.syncTimer);
+    versus.syncTimer = null;
+    setVersusStatus('');
+    showRematch(false);
+  }
+
+  async function syncVersus() {
+    // Allow a few syncs in flight: the relay is ~1s away, so serial
+    // polling would make garbage/opponent updates very laggy. Events are
+    // deduplicated on both sides and snapshots carry a sequence number.
+    if (!versus.active || versus.syncing >= 3) return;
+    versus.syncing++;
+    try {
+      const data = await versusRequest({
+        action: 'sync',
+        room: versus.room,
+        player: versus.player,
+        token: versus.token,
+        ready: versus.ready,
+        ack: versus.ack,
+        seq: ++versus.seq,
+        round: versus.localRound,
+        events: versus.outbox,
+        state: {
+          board: snapshotBoard(),
+          score, lines,
+          alive: !gameOver,
+          pending: pendingTotal(),
+        },
+      });
+      if (!data.ok) {
+        setVersusStatus('对战连接出错：' + (data.error || 'unknown'));
+        return;
+      }
+      if (data.ackClientEvent) {
+        versus.outbox = versus.outbox.filter(e => e.id > data.ackClientEvent);
+      }
+      if (data.opponentState) versus.opponentBoard = data.opponentState.board;
+
+      // Incoming events (ignore stale ones from earlier rounds).
+      for (const event of data.events || []) {
+        versus.ack = Math.max(versus.ack, event.id);
+        if (versus.seenEvents.has(event.id)) continue;
+        versus.seenEvents.add(event.id);
+        if (event.round !== versus.round && versus.localRound !== 0) continue;
+        if (event.type === 'attack' && !versus.over) {
+          pendingGarbage.push({ lines: event.lines, hole: event.hole || 0 });
+        } else if (event.type === 'lose' && !versus.over) {
+          versus.over = true;
+          versus.won = true;
+          versus.ready = false;
+          gameOver = true;
+          setVersusStatus('你赢了 🎉 点「再来一局」等对方确认');
+          showRematch(true);
+        }
+      }
+
+      if (data.status === 'waiting') {
+        setVersusStatus(data.opponentJoined
+          ? '对方已加入，准备开始…'
+          : '房间 ' + versus.room + '，等对方打开链接加入…');
+      } else if (data.status === 'playing' && versus.localRound !== data.round) {
+        // New round: start both clients at the server-agreed moment.
+        versus.round = data.round;
+        versus.localRound = data.round;
+        versus.over = false;
+        versus.won = false;
+        versus.ack = 0;
+        versus.outbox = [];
+        versus.nextEventId = 1;
+        versus.seenEvents = new Set();
+        showRematch(false);
+        const offset = data.serverNow * 1000 - Date.now();
+        const delay = Math.max(0, data.startAt * 1000 - offset - Date.now());
+        const seed = data.seed;
+        setVersusStatus('对战开始！');
+        setTimeout(() => { if (versus.active) reset(seed); }, delay);
+      } else if (data.status === 'playing' && !versus.over &&
+                 data.opponentLastSeenAgo != null &&
+                 data.opponentLastSeenAgo > 12 && started) {
+        versus.over = true;
+        versus.won = true;
+        versus.ready = false;
+        gameOver = true;
+        queueVersusEvent({ type: 'finished' });
+        setVersusStatus('对方掉线，你赢了 🎉');
+        showRematch(true);
+      }
+      updatePanel();
+    } catch (err) {
+      // Transient network errors are fine; the next poll retries.
+    } finally {
+      versus.syncing--;
+    }
+  }
+
+  function drawOpponent() {
+    const canvas = $('opponent');
+    if (!canvas) return;
+    const size = 12;
+    canvas.width = COLS * size;
+    canvas.height = (ROWS - HIDDEN) * size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#101018';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const snapshot = versus.opponentBoard;
+    if (!snapshot) return;
+    for (let y = 0; y < ROWS - HIDDEN; y++) {
+      for (let x = 0; x < COLS; x++) {
+        const cell = snapshot[y * COLS + x];
+        if (cell && cell !== '.') {
+          drawCell(ctx, x, y, size, COLORS[cell] || '#888');
+        }
+      }
+    }
   }
 
   function drawCell(ctx, x, y, size, color, alpha) {
@@ -507,7 +819,11 @@ if (typeof document !== 'undefined') {
       bctx.fillText(actionText, boardCanvas.width / 2, boardCanvas.height / 2 + 8);
     }
     const overlay = $('overlay');
-    if (gameOver) overlay.textContent = '游戏结束 · 按 R 重新开始';
+    if (versus.active && versus.over) {
+      overlay.textContent = versus.won ? '🏆 你赢了' : '💀 你输了';
+    } else if (versus.active && !started) {
+      overlay.textContent = '⚔️ 对战房间 ' + versus.room;
+    } else if (gameOver) overlay.textContent = '游戏结束 · 按 R 重新开始';
     else if (paused) overlay.textContent = '已暂停 · 按 P 继续';
     else if (!started) overlay.textContent = '按 Enter 或点「开始」';
     else overlay.textContent = '';
@@ -567,16 +883,19 @@ if (typeof document !== 'undefined') {
     }
     if (e.repeat) return;
     keys[e.code] = true;
-    if (!started && (e.code === 'Enter' || e.code === 'Space')) { reset(); return; }
+    if (!started && !versus.active &&
+        (e.code === 'Enter' || e.code === 'Space')) { reset(); return; }
     switch (e.code) {
       case 'ArrowUp': case 'KeyX': rotate(1); break;
       case 'KeyZ': rotate(-1); break;
       case 'Space': hardDrop(); break;
       case 'KeyC': holdPiece(); break;
       case 'KeyP':
-        if (started && !gameOver) paused = !paused;
+        if (started && !gameOver && !versus.active) paused = !paused;
         break;
-      case 'KeyR': reset(); break;
+      case 'KeyR':
+        if (!versus.active) reset();
+        break;
     }
   });
   document.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -595,7 +914,26 @@ if (typeof document !== 'undefined') {
   bind('btn-rotate-ccw', () => rotate(-1));
   bind('btn-drop', () => hardDrop());
   bind('btn-hold', () => holdPiece());
-  bind('btn-start', () => reset());
+  bind('btn-start', () => { leaveVersus(); reset(); });
+  bind('btn-create-room', () => createRoom());
+  bind('btn-join-room', () => {
+    const code = ($('room-code').value || '').trim().toUpperCase();
+    if (code) joinRoom(code);
+  });
+  bind('btn-rematch', () => {
+    versus.ready = true;
+    showRematch(false);
+    setVersusStatus('已准备，等对方点「再来一局」…');
+    syncVersus();
+  });
+  bind('btn-copy-link', () => {
+    const linkEl = $('room-link');
+    if (linkEl && linkEl.value) {
+      linkEl.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(linkEl.value);
+      setVersusStatus('链接已复制，发给对方吧');
+    }
+  });
 
   board = emptyBoard();
   queue = []; refillQueue();
@@ -605,5 +943,7 @@ if (typeof document !== 'undefined') {
   current = { type: 'T', state: 0, x: 3, y: 0 };
   actionText = ''; actionUntil = 0;
   updatePanel();
+  const roomParam = new URLSearchParams(location.search).get('room');
+  if (roomParam) joinRoom(roomParam.toUpperCase());
   rafId = requestAnimationFrame(frame);
 }
