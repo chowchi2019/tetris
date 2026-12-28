@@ -30,6 +30,11 @@ token2 = joined["token"]
 full = versus.handle_join({"room": room})
 check("third player rejected (room full)", not full["ok"])
 
+reclaim = versus.handle_join({"room": room, "token": token2})
+check("player 2 can reclaim seat with token (page refresh)",
+      reclaim["ok"] and reclaim["player"] == 2
+      and reclaim["token"] == token2)
+
 missing = versus.handle_join({"room": "ZZZZZZ"})
 check("unknown room rejected", not missing["ok"] or missing.get("room") != "ZZZZZZ")
 

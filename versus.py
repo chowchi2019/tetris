@@ -173,7 +173,21 @@ def handle_join(body):
         if room is None:
             return {"ok": False, "error": "room not found"}
         if "2" in room["players"]:
-            # Allow rejoin only if player 2 has been gone a while.
+            # The same player can reclaim their seat with their token
+            # (e.g. after refreshing the page).
+            token = str(body.get("token", ""))
+            if token and secrets.compare_digest(
+                    token, room["players"]["2"]["token"]):
+                room["players"]["2"]["lastSeen"] = now()
+                room["players"]["2"]["ready"] = True
+                if room["status"] == "finished":
+                    room["status"] = "waiting"
+                    room["startAt"] = None
+                save_room(room)
+                view = public_view(room, 2)
+                view["token"] = room["players"]["2"]["token"]
+                return view
+            # Otherwise allow rejoin only if player 2 has been gone a while.
             if now() - room["players"]["2"]["lastSeen"] < 30:
                 return {"ok": False, "error": "room is full"}
         room["players"]["2"] = make_player()

@@ -588,7 +588,10 @@ if (typeof document !== 'undefined') {
   async function joinRoom(code) {
     setVersusStatus('正在加入房间 ' + code + '…');
     try {
-      const data = await versusRequest({ action: 'join', room: code });
+      const savedToken = sessionStorage.getItem('tetris-room-' + code);
+      const data = await versusRequest({
+        action: 'join', room: code, token: savedToken || undefined,
+      });
       if (!data.ok) throw new Error(data.error || 'join failed');
       enterRoom(data);
       setVersusStatus('已加入房间 ' + data.room + '，马上开始…');
@@ -602,6 +605,7 @@ if (typeof document !== 'undefined') {
     versus.room = data.room;
     versus.player = data.player;
     versus.token = data.token;
+    sessionStorage.setItem('tetris-room-' + data.room, data.token);
     versus.ready = true;
     versus.over = false;
     versus.won = false;
