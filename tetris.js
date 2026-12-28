@@ -730,7 +730,7 @@ if (typeof document !== 'undefined') {
   function drawOpponent() {
     const canvas = $('opponent');
     if (!canvas) return;
-    const size = 12;
+    const size = 11;
     canvas.width = COLS * size;
     canvas.height = (ROWS - HIDDEN) * size;
     const ctx = canvas.getContext('2d');

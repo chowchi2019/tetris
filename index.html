@@ -37,6 +37,10 @@
   <div id="overlay"></div>
   <div class="game">
     <div class="side">
+      <h2>对手</h2>
+      <div class="panel"><canvas id="opponent"></canvas></div>
+      <h2>待接收垃圾行</h2>
+      <div class="panel"><div class="num" id="pending" style="color:#ef2029">0</div></div>
       <h2>暂存 HOLD</h2>
       <div class="panel"><canvas id="hold"></canvas></div>
       <h2>分数</h2>
@@ -52,10 +56,6 @@
       <div class="panel"><span class="num" id="level">1</span> · <span class="num" id="lines">0</span></div>
       <h2>Spin 次数</h2>
       <div class="panel"><div class="num" id="spins">0</div></div>
-      <h2>待接收垃圾行</h2>
-      <div class="panel"><div class="num" id="pending" style="color:#ef2029">0</div></div>
-      <h2>对手</h2>
-      <div class="panel"><canvas id="opponent"></canvas></div>
     </div>
   </div>
   <div class="spin-note" style="text-align:center">
@@ -107,6 +107,6 @@
     另外还有 7-bag 出块、暂存、幽灵块、锁定延迟、Back-to-Back ×1.5 和连击奖励。
   </div>
 </div>
-<script src="tetris.js?v=3"></script>
+<script src="tetris.js?v=4"></script>
 </body>
 </html>
