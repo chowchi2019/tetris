@@ -323,10 +323,16 @@ if (typeof document !== 'undefined') {
   }
 
   function spawn(type) {
-    const piece = { type, state: 0, x: 3, y: 0 };
+    // Spawn fully visible: the piece's lowest cell starts on the second
+    // visible row, so the whole tetromino is on screen immediately.
+    const maxCellY = Math.max(...SHAPES[type][0].map(c => c[1]));
+    const piece = { type, state: 0, x: 3, y: HIDDEN + 1 - maxCellY };
     if (collides(board, piece)) {
-      piece.y = -1;
-      if (collides(board, piece)) { gameOver = true; }
+      piece.y -= 1;
+      if (collides(board, piece)) {
+        piece.y -= 1;
+        if (collides(board, piece)) { gameOver = true; }
+      }
     }
     current = piece;
     lastMove = null; lastKickIndex = 0; lastKick = [0, 0];
