@@ -93,6 +93,11 @@ view1 = sync(1, token1, ready=False)
 check("lose event relayed and round finished",
       view1["status"] == "finished"
       and any(e["type"] == "lose" for e in view1["events"]))
+# Refreshing the page (reclaim) after a finished round must not restart
+# the same round number.
+reclaim2 = versus.handle_join({"room": room, "token": token2})
+check("reclaim after finish keeps finished status",
+      reclaim2["ok"] and reclaim2["status"] == "finished")
 sync(1, token1, ready=True)
 rematch = sync(2, token2, ready=True)
 check("rematch starts round 2",

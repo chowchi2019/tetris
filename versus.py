@@ -180,9 +180,9 @@ def handle_join(body):
                     token, room["players"]["2"]["token"]):
                 room["players"]["2"]["lastSeen"] = now()
                 room["players"]["2"]["ready"] = True
-                if room["status"] == "finished":
-                    room["status"] = "waiting"
-                    room["startAt"] = None
+                # Keep status "finished" so the next start increments
+                # the round; flipping to "waiting" would restart the
+                # same round number and desync the other client.
                 save_room(room)
                 view = public_view(room, 2)
                 view["token"] = room["players"]["2"]["token"]
@@ -191,9 +191,6 @@ def handle_join(body):
             if now() - room["players"]["2"]["lastSeen"] < 30:
                 return {"ok": False, "error": "room is full"}
         room["players"]["2"] = make_player()
-        if room["status"] == "finished":
-            room["status"] = "waiting"
-            room["startAt"] = None
         save_room(room)
         view = public_view(room, 2)
         view["token"] = room["players"]["2"]["token"]
