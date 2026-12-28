@@ -482,11 +482,22 @@ if (typeof document !== 'undefined') {
     if (versus.active && !versus.over) {
       // Attack first cancels pending garbage, the rest is sent.
       let attack = attackFor(spin, cleared, b2bBonus, combo, perfectClear);
+      const attackRaw = attack;
+      let cancelled = 0;
       while (attack > 0 && pendingGarbage.length) {
         const cancel = Math.min(attack, pendingGarbage[0].lines);
         pendingGarbage[0].lines -= cancel;
         attack -= cancel;
+        cancelled += cancel;
         if (pendingGarbage[0].lines === 0) pendingGarbage.shift();
+      }
+      if (attackRaw > 0) {
+        // Make the arithmetic visible: e.g. T-SPIN DOUBLE · 送2行（抵消2）
+        const note = cancelled
+          ? `送${attack}行（抵消${cancelled}）`
+          : `送${attack}行`;
+        actionText = actionText ? actionText + ' · ' + note : note;
+        actionUntil = performance.now() + 1600;
       }
       if (attack > 0) {
         queueVersusEvent({
