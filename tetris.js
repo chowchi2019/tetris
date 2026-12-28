@@ -461,6 +461,13 @@ if (typeof document !== 'undefined') {
 
     if (spin) spinCount++;
     showAction(spin, cleared, b2bBonus, perfectClear);
+    if (perfectClear || cleared === 4 || (spin && cleared >= 2)) {
+      rumble(0.9, 0.6, 220);
+    } else if (cleared >= 2 || (spin && cleared === 1)) {
+      rumble(0.5, 0.35, 140);
+    } else if (cleared === 1) {
+      rumble(0.2, 0.2, 70);
+    }
 
     if (versus.active && !versus.over) {
       // Attack first cancels pending garbage, the rest is sent.
@@ -498,6 +505,7 @@ if (typeof document !== 'undefined') {
     updatePanel();
     if (versus.active) {
       if (gameOver && !versus.over) {
+        rumble(1, 1, 450);
         versus.over = true;
         versus.won = false;
         versus.ready = false;
@@ -690,7 +698,9 @@ if (typeof document !== 'undefined') {
         if (event.round !== versus.round && versus.localRound !== 0) continue;
         if (event.type === 'attack' && !versus.over) {
           pendingGarbage.push({ lines: event.lines, hole: event.hole || 0 });
+          rumble(0.7, 0.5, 180);
         } else if (event.type === 'lose' && !versus.over) {
+          rumble(0.6, 0.9, 350);
           versus.over = true;
           versus.won = true;
           versus.ready = false;
@@ -874,11 +884,93 @@ if (typeof document !== 'undefined') {
     else overlay.textContent = '';
   }
 
-  // DAS/ARR handling for left/right.
+  /* ------------------------- PS5 / gamepad ------------------------- */
+  // Standard mapping (DualSense): 0=✕ 1=○ 2=□ 3=△ 4=L1 5=R1 6=L2 7=R2
+  // 8=Create 9=Options 12-15=D-pad up/down/left/right, axes 0/1 = left stick.
+  let padDir = 0;
+  let padSoft = false;
+  let padPrevButtons = [];
+  let padIndex = null;
+
+  function activePad() {
+    if (!navigator.getGamepads) return null;
+    const pads = navigator.getGamepads();
+    if (padIndex != null && pads[padIndex]) return pads[padIndex];
+    for (const pad of pads) if (pad && pad.connected) return pad;
+    return null;
+  }
+
+  function rumble(strong, weak, duration) {
+    const pad = activePad();
+    const actuator = pad && pad.vibrationActuator;
+    if (actuator && actuator.playEffect) {
+      actuator.playEffect('dual-rumble', {
+        startDelay: 0, duration,
+        strongMagnitude: strong, weakMagnitude: weak,
+      }).catch(() => {});
+    }
+  }
+
+  function setPadStatus(text) {
+    const el = $('gamepad-status');
+    if (el) el.textContent = text;
+  }
+
+  window.addEventListener('gamepadconnected', e => {
+    padIndex = e.gamepad.index;
+    const name = /dualsense|wireless controller/i.test(e.gamepad.id)
+      ? 'PS5 手柄' : '手柄';
+    setPadStatus('🎮 ' + name + '已连接');
+    rumble(0.4, 0.4, 120);
+  });
+  window.addEventListener('gamepaddisconnected', () => {
+    padIndex = null;
+    padDir = 0;
+    padSoft = false;
+    setPadStatus('🎮 手柄未连接（按任意键唤醒）');
+  });
+
+  function pollGamepad() {
+    const pad = activePad();
+    if (!pad) { padDir = 0; padSoft = false; return; }
+    if (padIndex == null) {
+      padIndex = pad.index;
+      setPadStatus('🎮 手柄已连接');
+    }
+    const pressed = i => !!(pad.buttons[i] && pad.buttons[i].pressed);
+    const justPressed = i => pressed(i) && !padPrevButtons[i];
+
+    const axisX = pad.axes[0] || 0;
+    const axisY = pad.axes[1] || 0;
+    padDir = (pressed(15) || axisX > 0.5 ? 1 : 0) -
+             (pressed(14) || axisX < -0.5 ? 1 : 0);
+    padSoft = pressed(13) || axisY > 0.6;
+
+    if (justPressed(12)) rotate(1);                    // D-pad up
+    if (justPressed(1) || justPressed(5)) rotate(1);   // ○ / R1
+    if (justPressed(0) || justPressed(4)) rotate(-1);  // ✕ / L1
+    if (justPressed(3) || justPressed(7)) {            // △ / R2
+      if (!started && !versus.active) reset();
+      else hardDrop();
+    }
+    if (justPressed(2) || justPressed(6)) holdPiece(); // □ / L2
+    if (justPressed(8) && started && !versus.active) paused = !paused;
+    if (justPressed(9)) {                              // Options
+      if (!started || (gameOver && !versus.active)) {
+        leaveVersus();
+        reset();
+      } else if (!versus.active) {
+        paused = !paused;
+      }
+    }
+    padPrevButtons = pad.buttons.map(b => b.pressed);
+  }
+
+  // DAS/ARR handling for left/right (keyboard and gamepad share it).
   const dasState = { dir: 0, since: 0, lastRepeat: 0 };
   function handleAutoShift(now) {
-    const dir = (keys.ArrowRight || keys.KeyD ? 1 : 0) -
-                (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+    const dir = ((keys.ArrowRight || keys.KeyD ? 1 : 0) -
+                 (keys.ArrowLeft || keys.KeyA ? 1 : 0)) || padDir;
     if (dir !== dasState.dir) {
       dasState.dir = dir;
       dasState.since = now;
@@ -896,9 +988,10 @@ if (typeof document !== 'undefined') {
     rafId = requestAnimationFrame(frame);
     const dt = Math.min(100, now - (lastTime || now));
     lastTime = now;
+    pollGamepad();
     if (started && !paused && !gameOver) {
       handleAutoShift(now);
-      const soft = keys.ArrowDown || keys.KeyS;
+      const soft = keys.ArrowDown || keys.KeyS || padSoft;
       const interval = soft ? Math.min(gravityInterval(), 50) : gravityInterval();
       dropAcc += dt;
       while (dropAcc >= interval) {
