@@ -945,14 +945,14 @@ if (typeof document !== 'undefined') {
 
     // User's mapping, everything else unmapped:
     // D-pad up = hard drop, □ = rotate left, ✕ = rotate right,
-    // L1 = hold, Options = start/pause.
+    // R1 = hold, Options = start/pause.
     if (justPressed(12)) {                             // D-pad up
       if (!started && !versus.active) reset();
       else hardDrop();
     }
     if (justPressed(2)) rotate(-1);                    // □ left
     if (justPressed(0)) rotate(1);                     // ✕ right
-    if (justPressed(4)) holdPiece();                   // L1
+    if (justPressed(5)) holdPiece();                   // R1
     if (justPressed(9)) {                              // Options
       if (!started || (gameOver && !versus.active)) {
         leaveVersus();
