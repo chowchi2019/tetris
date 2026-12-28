@@ -574,6 +574,7 @@ if (typeof document !== 'undefined') {
   }
 
   async function createRoom() {
+    setVersusStatus('正在创建房间…');
     try {
       const data = await versusRequest({ action: 'create' });
       if (!data.ok) throw new Error(data.error || 'create failed');
@@ -585,6 +586,7 @@ if (typeof document !== 'undefined') {
   }
 
   async function joinRoom(code) {
+    setVersusStatus('正在加入房间 ' + code + '…');
     try {
       const data = await versusRequest({ action: 'join', room: code });
       if (!data.ok) throw new Error(data.error || 'join failed');
