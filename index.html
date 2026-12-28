@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>俄罗斯方块 · T-Spin 版</title>
+<style>
+  body{font:15px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+       background:#14100b;color:#f0e6d6;margin:0;padding:1rem;box-sizing:border-box}
+  .wrap{max-width:640px;margin:0 auto}
+  h1{font-size:1.3rem;margin:.2em 0}
+  a{color:#e8b34b}
+  .game{display:flex;gap:14px;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+  .side{width:92px;text-align:center}
+  .side h2{font-size:.85rem;color:#d8c9a8;margin:.4em 0 .2em;font-weight:600}
+  .panel{background:#1d1710;border:1px solid rgba(232,179,75,.25);border-radius:10px;
+         padding:8px 4px;margin-bottom:10px}
+  .num{font-size:1.25rem;font-weight:700;color:#e8b34b;font-variant-numeric:tabular-nums}
+  #board{background:#101018;border:1px solid rgba(232,179,75,.4);border-radius:6px;
+         max-width:78vw;height:auto}
+  #overlay{min-height:1.6em;text-align:center;color:#ffd94d;font-weight:600}
+  .keys{color:#d8c9a8;font-size:.9rem}
+  .keys b{color:#f0e6d6;background:#2a2115;border:1px solid #4a3a20;border-radius:4px;
+          padding:0 .35em;font-weight:600}
+  .touch{display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+  .touch button{font-size:1.05rem;padding:.55em .9em;border-radius:10px;cursor:pointer;
+                background:#2a2115;color:#f0e6d6;border:1px solid rgba(232,179,75,.4)}
+  @media (pointer:coarse){.touch{display:flex}}
+  .spin-note{background:rgba(18,13,8,.9);border:1px solid rgba(232,179,75,.25);
+             border-radius:12px;padding:.8rem 1rem;margin-top:1rem;font-size:.92rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧱 俄罗斯方块 · T-Spin 版</h1>
+  <p><a href="./">← 回到《沙丘3》票房页</a></p>
+  <div id="overlay"></div>
+  <div class="game">
+    <div class="side">
+      <h2>暂存 HOLD</h2>
+      <div class="panel"><canvas id="hold"></canvas></div>
+      <h2>分数</h2>
+      <div class="panel"><div class="num" id="score">0</div></div>
+      <h2>最高</h2>
+      <div class="panel"><div class="num" id="best">0</div></div>
+    </div>
+    <canvas id="board"></canvas>
+    <div class="side">
+      <h2>下一个 NEXT</h2>
+      <div class="panel"><canvas id="next"></canvas></div>
+      <h2>等级 / 消行</h2>
+      <div class="panel"><span class="num" id="level">1</span> · <span class="num" id="lines">0</span></div>
+      <h2>Spin 次数</h2>
+      <div class="panel"><div class="num" id="spins">0</div></div>
+    </div>
+  </div>
+  <div class="touch">
+    <button id="btn-left">←</button>
+    <button id="btn-right">→</button>
+    <button id="btn-down">↓</button>
+    <button id="btn-rotate-ccw">↺</button>
+    <button id="btn-rotate">↻</button>
+    <button id="btn-drop">落下</button>
+    <button id="btn-hold">暂存</button>
+  </div>
+  <p style="text-align:center"><button id="btn-start"
+     style="font-size:1rem;padding:.5em 1.4em;border-radius:10px;cursor:pointer;
+            background:#e8b34b;color:#14100b;border:none;font-weight:700">开始 / 重开</button></p>
+  <p class="keys">
+    操作：<b>←</b><b>→</b> 移动 · <b>↓</b> 软降 · <b>空格</b> 硬降 ·
+    <b>↑</b>/<b>X</b> 顺时针转 · <b>Z</b> 逆时针转 · <b>C</b> 暂存 ·
+    <b>P</b> 暂停 · <b>R</b> 重开
+  </p>
+  <div class="spin-note">
+    <b>Spin 规则（本游戏已实现）：</b>
+    采用现代 Guideline 的 SRS 旋转 + 踢墙（wall kick，旋转受阻时按顺序试 5 个位置）。
+    <b>T-Spin</b> 用「三点判定」：T 块锁定前的最后一个成功动作必须是旋转
+    （转完再横移、或再下落一格，都会取消；原地硬降不取消），且 T 中心四周
+    4 个对角格至少 3 个被占住（墙和地面也算）。
+    T 指向一侧的两个「前角」都占住是完整 T-Spin（单/双/三消 800/1200/1600 分），
+    只占一个是 Mini（200/400 分）；但如果最后一下旋转用了第 5 个踢墙测试、
+    把 T 向下踢了 2 格（T-Spin Triple 的踢法），仍算完整 T-Spin。
+    其它方块（O 除外）旋转进一个左右上都动不了的位置，算 All-Spin（按 Mini 计分）。
+    另外还有 7-bag 出块、暂存、幽灵块、锁定延迟、Back-to-Back ×1.5 和连击奖励。
+  </div>
+</div>
+<script src="tetris.js"></script>
+</body>
+</html>
