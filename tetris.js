@@ -408,6 +408,15 @@ if (typeof document !== 'undefined') {
     return false;
   }
 
+  // Tap down: one precise row. If already grounded, lock immediately
+  // (Tetris DS lock-delay cancel) without cancelling a spin.
+  function pressDown() {
+    if (!started || paused || gameOver) return;
+    if (grounded()) { lockPiece(); return; }
+    softDropStep();
+    dropAcc = 0;
+  }
+
   function hardDrop() {
     if (!started || paused || gameOver) return;
     let dist = 0;
@@ -971,7 +980,7 @@ if (typeof document !== 'undefined') {
 
     padDir = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
     padSoft = pressed(13);
-    if (justPressed(13)) { softDropStep(); dropAcc = 0; }
+    if (justPressed(13)) pressDown();
 
     // User's mapping, everything else unmapped:
     // D-pad up = hard drop, □ = rotate left, ✕ = rotate right,
@@ -1054,10 +1063,7 @@ if (typeof document !== 'undefined') {
         (e.code === 'Enter' || e.code === 'Space')) { reset(); return; }
     switch (e.code) {
       case 'ArrowDown': case 'KeyS':
-        // Tap = one precise row (for easing into a T-spin slot);
-        // holding continues at the soft-drop speed.
-        softDropStep();
-        dropAcc = 0;
+        pressDown();
         break;
       case 'ArrowUp': case 'KeyX': rotate(1); break;
       case 'KeyZ': rotate(-1); break;

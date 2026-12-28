@@ -2,7 +2,7 @@
 // Run: node test.js
 const assert = require('assert');
 const {
-  emptyBoard, tryRotate, detectSpin, baseScore, isDifficult,
+  emptyBoard, cellsOf, tryRotate, detectSpin, baseScore, isDifficult,
   clearLines, shuffledBag, attackFor, mulberry32, applyGarbage, ROWS,
 } = require('./tetris.js');
 
@@ -26,6 +26,27 @@ check('T-Spin: both front corners + one back corner = full T-Spin', () => {
   const board = boardWith([[3, 21], [5, 21], [3, 19]]);
   assert.deepStrictEqual(detectSpin(board, tDown, 'rotate', 0, [0, 0]),
     { kind: 'tspin', piece: 'T' });
+});
+
+check('classic T-Spin Double slot end to end: rotate in, clear 2, send 4', () => {
+  const board = emptyBoard();
+  for (let x = 0; x < 10; x++) {
+    if (![3, 4, 5].includes(x)) board[20][x] = 'J';
+    if (x !== 4) board[21][x] = 'J';
+  }
+  board[19][3] = 'J';  // overhang corner
+  const tRight = { type: 'T', state: 1, x: 3, y: 19 };
+  const result = tryRotate(board, tRight, 1);  // rotate into the slot
+  assert.ok(result);
+  assert.deepStrictEqual(
+    [result.piece.state, result.piece.x, result.piece.y], [2, 3, 19]);
+  const spin = detectSpin(board, result.piece, 'rotate',
+    result.kickIndex, result.kick);
+  assert.deepStrictEqual(spin, { kind: 'tspin', piece: 'T' });
+  for (const [x, y] of cellsOf(result.piece)) board[y][x] = 'T';
+  const { cleared } = clearLines(board);
+  assert.strictEqual(cleared, 2);
+  assert.strictEqual(attackFor(spin, cleared, false, 0, false), 4);
 });
 
 check('T-Spin Mini: one front corner + both back corners', () => {
