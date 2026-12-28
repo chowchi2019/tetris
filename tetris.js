@@ -293,6 +293,8 @@ if (typeof document !== 'undefined') {
     classic: [150, 35],
   };
   let DAS = 120, ARR = 10;
+  let showGhost = false;   // landing projection off by default (user pref)
+  let nextCount = 1;       // show only one next piece by default
 
   let board, queue, current, hold, canHold, score, lines, level, combo, b2b;
   let gameOver, paused, started, lastMove, lastKickIndex, lastKick;
@@ -545,7 +547,7 @@ if (typeof document !== 'undefined') {
     const pendingEl = $('pending');
     if (pendingEl) pendingEl.textContent = pendingTotal();
     drawPreview(holdCanvas, hold, canHold ? 1 : 0.35);
-    drawPreview(nextCanvas, null, 1, queue.slice(0, 6)); // DS showed 6
+    drawPreview(nextCanvas, null, 1, queue.slice(0, nextCount));
     drawOpponent();
   }
 
@@ -848,9 +850,11 @@ if (typeof document !== 'undefined') {
       }
     }
     if (started && !gameOver) {
-      // ghost piece
+      // ghost piece (optional landing projection)
       let ghost = { ...current };
-      while (tryMove(board, ghost, 0, 1)) ghost = tryMove(board, ghost, 0, 1);
+      if (showGhost) {
+        while (tryMove(board, ghost, 0, 1)) ghost = tryMove(board, ghost, 0, 1);
+      }
       if (ghost.y !== current.y) {
         for (const [x, y] of cellsOf(ghost)) {
           if (y >= HIDDEN) {
@@ -1094,6 +1098,25 @@ if (typeof document !== 'undefined') {
   if (handlingSelect) {
     handlingSelect.addEventListener('change', () => {
       applyHandling(handlingSelect.value);
+    });
+  }
+  const ghostToggle = $('opt-ghost');
+  showGhost = localStorage.getItem('tetris-ghost') === '1';
+  if (ghostToggle) {
+    ghostToggle.checked = showGhost;
+    ghostToggle.addEventListener('change', () => {
+      showGhost = ghostToggle.checked;
+      localStorage.setItem('tetris-ghost', showGhost ? '1' : '0');
+    });
+  }
+  const nextSelect = $('opt-next');
+  nextCount = +(localStorage.getItem('tetris-next') || 1);
+  if (nextSelect) {
+    nextSelect.value = String(nextCount);
+    nextSelect.addEventListener('change', () => {
+      nextCount = +nextSelect.value;
+      localStorage.setItem('tetris-next', String(nextCount));
+      updatePanel();
     });
   }
 
