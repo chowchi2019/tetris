@@ -885,8 +885,8 @@ if (typeof document !== 'undefined') {
   }
 
   /* ------------------------- PS5 / gamepad ------------------------- */
-  // Standard mapping (DualSense): 0=✕ 1=○ 2=□ 3=△ 4=L1 5=R1 6=L2 7=R2
-  // 8=Create 9=Options 12-15=D-pad up/down/left/right, axes 0/1 = left stick.
+  // Standard mapping (DualSense): 0=✕ 2=□ 4=L1 9=Options,
+  // 12-15=D-pad up/down/left/right.
   let padDir = 0;
   let padSoft = false;
   let padPrevButtons = [];
@@ -940,21 +940,19 @@ if (typeof document !== 'undefined') {
     const pressed = i => !!(pad.buttons[i] && pad.buttons[i].pressed);
     const justPressed = i => pressed(i) && !padPrevButtons[i];
 
-    const axisX = pad.axes[0] || 0;
-    const axisY = pad.axes[1] || 0;
-    padDir = (pressed(15) || axisX > 0.5 ? 1 : 0) -
-             (pressed(14) || axisX < -0.5 ? 1 : 0);
-    padSoft = pressed(13) || axisY > 0.6;
+    padDir = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
+    padSoft = pressed(13);
 
-    if (justPressed(12)) rotate(1);                    // D-pad up
-    if (justPressed(1) || justPressed(5)) rotate(1);   // ○ / R1
-    if (justPressed(0) || justPressed(4)) rotate(-1);  // ✕ / L1
-    if (justPressed(3) || justPressed(7)) {            // △ / R2
+    // User's mapping, everything else unmapped:
+    // D-pad up = hard drop, □ = rotate left, ✕ = rotate right,
+    // L1 = hold, Options = start/pause.
+    if (justPressed(12)) {                             // D-pad up
       if (!started && !versus.active) reset();
       else hardDrop();
     }
-    if (justPressed(2) || justPressed(6)) holdPiece(); // □ / L2
-    if (justPressed(8) && started && !versus.active) paused = !paused;
+    if (justPressed(2)) rotate(-1);                    // □ left
+    if (justPressed(0)) rotate(1);                     // ✕ right
+    if (justPressed(4)) holdPiece();                   // L1
     if (justPressed(9)) {                              // Options
       if (!started || (gameOver && !versus.active)) {
         leaveVersus();
