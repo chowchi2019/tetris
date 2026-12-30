@@ -1,8 +1,22 @@
 # 俄罗斯方块 · T-Spin 版
 
-网页版俄罗斯方块，单文件逻辑（`tetris.js`）+ 页面（`index.html`），无依赖，
-直接用浏览器打开 `index.html` 即可玩。线上版在
-https://dune.ai2027.dpdns.org/tetris.html
+网页版俄罗斯方块。游戏逻辑是 C 写的 WebAssembly 核心
+（`tetris_core.c` → `tetris.wasm`，约 12 KB），`tetris.js` 是浏览器外壳
+（渲染、键盘/PS5 手柄/触屏输入、对战联网），页面是 `index.html`。
+线上版在 https://dune.ai2027.dpdns.org/tetris.html
+
+输入带时间戳进队列，在每帧开始按序应用；核心以固定 1ms 步长推进
+（DAS/ARR、重力、锁定延迟都在核心里 tick），手柄每帧轮询。
+T-Spin/攻击/连击提示显示在棋盘上方的小字行，快速淡出，不遮挡棋盘中央。
+
+重新编译核心（需要 clang + wasm-ld，无需 emscripten）：
+
+```sh
+./build_wasm.sh
+```
+
+纯 JS 版保留在 git 标签 `js-version-2026-12-30`；`tetris_logic.js`
+是同一套规则的 JS 实现，供 `bot.js` 和 `test.js` 在 Node 里使用。
 
 ## 规则
 
@@ -20,7 +34,7 @@ https://dune.ai2027.dpdns.org/tetris.html
     （T-Spin Triple 的踢法）时，Mini 升级为完整 T-Spin。
 - **All-Spin**：其它方块（O 除外）旋转进左右上都动不了的位置，
   按 Mini 计分；T 块三点判定不满足但完全卡住时也算 Mini。
-- 7-bag 出块、暂存（Hold）、下一个 5 块预览、幽灵块、锁定延迟
+- 7-bag 出块、暂存（Hold）、下一个预览（默认 1 个，可切 6 个）、幽灵块（默认关，可开）、锁定延迟
   （0.5 秒，最多重置 15 次）、DAS/ARR 横移、Back-to-Back ×1.5、
   连击奖励、完美消除奖励、软降/硬降得分。
 
@@ -45,7 +59,7 @@ https://dune.ai2027.dpdns.org/tetris.html
 两人自动准备、同步开局，输赢后可点「再来一局」。
 
 - 两边用服务器下发的同一种子出块，方块序列完全一致。
-- 垃圾行攻击表：双消 1、三消 2、四消 4、Mini 单/双消 0/1、
+- 垃圾行攻击表：双消 1、三消 2、四消 4、Mini 单消 2（DS 规则）/双消 1、
   T-Spin 单/双/三消 2/4/6，Back-to-Back +1，连击按表加成，完美消除 10。
 - 自己的攻击先抵消待接收垃圾行；没抵消掉的，在方块不消行锁定时
   从底部顶上来（每批一个随机洞列）。
@@ -60,12 +74,13 @@ https://dune.ai2027.dpdns.org/tetris.html
 ## 测试
 
 ```sh
-node test.js
+node test_wasm.js     # WASM 核心逻辑 + 游戏级测试（26 个）
+node test.js          # JS 逻辑测试（19 个，bot 共用）
 python3 test_versus.py
 ```
 
 覆盖 T-Spin / Mini / 第 5 踢升级 / 墙角判定 / All-Spin / SRS 踢墙 /
 计分表 / 消行 / 7-bag / 攻击表 / 同种子出块 / 垃圾行上升（18 个用例），
-以及对战房间创建/加入/攻击转发去重/胜负/重赛（13 个用例）。
+以及对战房间创建/加入/攻击转发去重/胜负/重赛（15 个用例）。
 
 由 Muse 编写，2026-12-28。

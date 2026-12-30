@@ -19,6 +19,8 @@
   #board{background:#101018;border:1px solid rgba(232,179,75,.4);border-radius:6px;
          max-width:78vw;height:auto}
   #overlay{min-height:1.6em;text-align:center;color:#ffd94d;font-weight:600}
+  #action-line{min-height:1.4em;text-align:center;font-size:.92rem;font-weight:700;
+    color:#ffd94d;opacity:0;transition:opacity .35s ease;pointer-events:none}
   .keys{color:#d8c9a8;font-size:.9rem}
   .keys b{color:#f0e6d6;background:#2a2115;border:1px solid #4a3a20;border-radius:4px;
           padding:0 .35em;font-weight:600}
@@ -61,6 +63,7 @@
   body.ds .num{color:#c82828;font-family:"Courier New",monospace}
   body.ds #board{background:#182038;border:3px solid #40506a;border-radius:4px}
   body.ds #overlay{color:#c82828;font-family:"Courier New",monospace}
+  body.ds #action-line{color:#c82828;font-family:"Courier New",monospace}
   body.ds .keys{color:#40506a}
   body.ds .keys b{background:#fff;border-color:#7a9cc8;color:#20304a}
   body.ds .spin-note{background:#fff;border:2px solid #7a9cc8;color:#20304a}
@@ -112,6 +115,7 @@
   </div>
   <div class="hinge"></div>
   <div id="overlay"></div>
+  <div id="action-line" aria-live="polite"></div>
   <div class="game">
     <div class="side">
       <h2>对手</h2>
@@ -150,7 +154,7 @@
       <button id="btn-copy-link" style="font-size:.95rem;padding:.45em 1em;border-radius:8px;cursor:pointer;background:#2a2115;color:#f0e6d6;border:1px solid rgba(232,179,75,.4)">复制邀请链接</button>
     </p>
     <p style="margin:.4em 0;color:#d8c9a8;font-size:.9rem">
-      两人同种子出块。双消送 1 行、三消 2 行、四消 4 行、T-Spin 单/双/三消送 2/4/6 行，
+      两人同种子出块。双消送 1 行、三消 2 行、四消 4 行、Mini 单消送 2 行（DS 规则）、T-Spin 单/双/三消送 2/4/6 行，
       B2B 和连击有加成；自己的攻击先抵消待接收垃圾行，剩下的在方块不消行锁定时顶上来。
     </p>
   </div>
@@ -189,6 +193,6 @@
     另外还有 7-bag 出块、暂存、幽灵块、锁定延迟、Back-to-Back ×1.5 和连击奖励。
   </div>
 </div>
-<script src="tetris.js?v=16"></script>
+<script src="tetris.js?v=17"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@ const assert = require('assert');
 const {
   emptyBoard, cellsOf, tryRotate, detectSpin, baseScore, isDifficult,
   clearLines, shuffledBag, attackFor, mulberry32, applyGarbage, ROWS,
-} = require('./tetris.js');
+} = require('./tetris_logic.js');
 
 let passed = 0;
 function check(name, fn) {

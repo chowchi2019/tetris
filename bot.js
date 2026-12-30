@@ -13,7 +13,7 @@
 const {
   COLS, ROWS, HIDDEN, emptyBoard, cellsOf, collides, detectSpin,
   clearLines, shuffledBag, attackFor, mulberry32, applyGarbage, isDifficult,
-} = require('./tetris.js');
+} = require('./tetris_logic.js');
 
 const API = process.env.TETRIS_API ||
   'https://dune.ai2027.dpdns.org/cgi-bin/versus.py';
