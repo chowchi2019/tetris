@@ -67,9 +67,16 @@ T-Spin/攻击/连击提示显示在棋盘上方的小字行，快速淡出，不
   房间状态存临时目录的 JSON 文件，2 小时过期。客户端每 300ms 同步一次
   棋盘快照和攻击事件，事件带序号去重、确认后删除。
 - `bot.js` 是 Muse 的对战机器人，通过同样的房间协议参赛：
-  `node bot.js --create` 建房等对手，或 `node bot.js --join 房间码` 加入。
+  `node bot.js --create` 建房等对手，或 `node bot.js --join 房间码` 加入
+  （`--pace` 毫秒/块，`--minutes` 会话上限，默认 30 分钟）。
   它枚举所有旋转/列落点，用高度/空洞/平整度/攻击值评估加一层前瞻，
-  偶尔下次优棋，节奏约 1.4 秒一个块。
+  偶尔下次优棋。线上版 bot 跑在 VPS 的 `/root/tetris-bot/`，页面上
+  「🤖 召唤 Muse bot」按钮经 `cgi-bin/bot.py`（源码 `bot_summon.py`）
+  按需拉起一个 bot 进程进房（60 分钟上限、最多 3 个并发、速度白名单），
+  经 loopback 连对战中继；不用时不占资源。
+- 音效是 WebAudio 合成的 chiptune（移动/旋转/硬降/消行/Spin/Tetris/
+  攻击/垃圾行警告/胜负），顶部「🔊 音效开」可关，偏好存 localStorage；
+  手柄振动已调轻（约为原来一半强度）。
 
 ## 测试
 

@@ -21,6 +21,8 @@ const args = process.argv.slice(2);
 const paceArg = args.indexOf('--pace');
 const PACE = paceArg >= 0 ? +args[paceArg + 1] : 1400;
 const joinArg = args.indexOf('--join');
+const minutesArg = args.indexOf('--minutes');
+const MINUTES = minutesArg >= 0 ? Math.max(1, +args[minutesArg + 1] || 30) : 30;
 const JOIN_CODE = joinArg >= 0 ? args[joinArg + 1] : null;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -349,7 +351,7 @@ class Bot {
     setInterval(() => this.sync(), 300);
     this.sync();
 
-    const deadline = Date.now() + 30 * 60 * 1000;
+    const deadline = Date.now() + MINUTES * 60 * 1000;
     while (Date.now() < deadline) {
       if (this.playing && !this.over) {
         const pace = Math.max(650, PACE - this.lines * 8);
@@ -359,7 +361,7 @@ class Bot {
         await sleep(300);
       }
     }
-    log('bot session ended (30 minute cap)');
+    log(`bot session ended (${MINUTES} minute cap)`);
     process.exit(0);
   }
 }

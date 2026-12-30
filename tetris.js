@@ -73,6 +73,104 @@ if (typeof document !== 'undefined') {
     seq: 0, seenEvents: new Set(), opponentBoard: null, statusText: '',
   };
 
+  /* ------------------------------ sound ------------------------------ */
+  // Synthesized chiptune SFX (WebAudio, no assets). The context is created
+  // on the first user gesture, as browsers require.
+  let audioCtx = null, masterGain = null;
+  let soundOn = localStorage.getItem('tetris-sound') !== 'off';
+  function ensureAudio() {
+    if (!soundOn) return;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = 0.5;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function tone(freq, dur, type, vol, delay, slideTo) {
+    if (!soundOn || !audioCtx) return;
+    const t0 = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'square';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    gain.gain.setValueAtTime(vol || 0.06, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  function noise(dur, vol, delay, freq) {
+    if (!soundOn || !audioCtx) return;
+    const t0 = audioCtx.currentTime + (delay || 0);
+    const len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+    const buffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = audioCtx.createBufferSource(); src.buffer = buffer;
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = freq || 800;
+    const gain = audioCtx.createGain(); gain.gain.value = vol || 0.1;
+    src.connect(filter); filter.connect(gain); gain.connect(masterGain);
+    src.start(t0);
+  }
+  const NOTES = { C4: 262, D4: 294, E4: 330, F4: 349, G4: 392, A4: 440,
+    B4: 494, C5: 523, D5: 587, E5: 659, G5: 784, A5: 880, C6: 1047 };
+  function sfx(name, arg) {
+    if (!soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    switch (name) {
+      case 'move': tone(220, 0.03, 'square', 0.015); break;
+      case 'rotate': tone(330, 0.05, 'square', 0.03, 0, 440); break;
+      case 'hold': tone(NOTES.E4, 0.07, 'triangle', 0.06);
+        tone(NOTES.A4, 0.09, 'triangle', 0.06, 0.06); break;
+      case 'harddrop': noise(0.09, 0.16, 0, 500);
+        tone(90, 0.1, 'sine', 0.12, 0, 55); break;
+      case 'lock': noise(0.05, 0.07, 0, 700);
+        tone(140, 0.06, 'sine', 0.06, 0, 90); break;
+      case 'clear': {
+        const scale = [NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6];
+        const n = Math.min(4, Math.max(1, arg || 1));
+        for (let i = 0; i < n; i++) tone(scale[i], 0.11, 'square', 0.05, i * 0.055);
+        break;
+      }
+      case 'spin':
+        [NOTES.A4, NOTES.C5, NOTES.E5, NOTES.A5].forEach((f, i) =>
+          tone(f, 0.1, 'square', 0.055, i * 0.05));
+        break;
+      case 'tetris':
+        [NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6, NOTES.G5, NOTES.C6]
+          .forEach((f, i) => tone(f, 0.13, 'square', 0.06, i * 0.07));
+        noise(0.25, 0.05, 0, 3000);
+        break;
+      case 'perfect':
+        [NOTES.C5, NOTES.D5, NOTES.E5, NOTES.G5, NOTES.A5, NOTES.C6]
+          .forEach((f, i) => tone(f, 0.16, 'triangle', 0.08, i * 0.08));
+        break;
+      case 'attack': tone(520, 0.14, 'sawtooth', 0.035, 0, 1040); break;
+      case 'incoming': tone(196, 0.16, 'sawtooth', 0.05, 0, 147);
+        tone(196, 0.16, 'sawtooth', 0.05, 0.18, 147); break;
+      case 'start': tone(NOTES.C5, 0.1, 'square', 0.05);
+        tone(NOTES.G5, 0.16, 'square', 0.05, 0.12); break;
+      case 'win':
+        [NOTES.C5, NOTES.E5, NOTES.G5, NOTES.C6].forEach((f, i) =>
+          tone(f, 0.22, 'triangle', 0.09, i * 0.14));
+        break;
+      case 'lose':
+        [NOTES.G4, NOTES.E4, NOTES.C4].forEach((f, i) =>
+          tone(f, 0.26, 'triangle', 0.08, i * 0.18));
+        break;
+    }
+  }
+  function updateSoundButton() {
+    const el = $('btn-sound');
+    if (el) el.textContent = soundOn ? '🔊 音效开' : '🔇 音效关';
+  }
+
   function enqueue(fn) { inputQueue.push({ t: performance.now(), fn }); }
   function cellsOf(piece) {
     return SHAPES[piece.type][piece.state].map(
@@ -144,9 +242,15 @@ if (typeof document !== 'undefined') {
     if (perfect) text += (text ? ' · ' : '') + 'PERFECT CLEAR';
     if (combo > 0 && cleared > 0) text += ' · COMBO x' + combo;
 
-    if (perfect || cleared === 4 || (kind && cleared >= 2)) rumble(0.9, 0.6, 220);
-    else if (cleared >= 2 || (kind && cleared === 1)) rumble(0.5, 0.35, 140);
-    else if (cleared === 1) rumble(0.2, 0.2, 70);
+    if (perfect) sfx('perfect');
+    else if (cleared === 4) sfx('tetris');
+    else if (kind && cleared > 0) sfx('spin');
+    else if (cleared > 0) sfx('clear', cleared);
+    else sfx('lock');
+
+    if (perfect || cleared === 4 || (kind && cleared >= 2)) rumble(0.45, 0.3, 160);
+    else if (cleared >= 2 || (kind && cleared === 1)) rumble(0.25, 0.18, 100);
+    else if (cleared === 1) rumble(0.1, 0.1, 50);
 
     if (versus.active && !versus.over) {
       const attackRaw = core.core_ev_attack_raw();
@@ -158,6 +262,7 @@ if (typeof document !== 'undefined') {
         text = text ? text + ' · ' + note : note;
       }
       if (attack > 0) {
+        sfx('attack');
         queueVersusEvent({
           type: 'attack', lines: attack,
           hole: Math.floor(Math.random() * COLS),
@@ -172,7 +277,8 @@ if (typeof document !== 'undefined') {
     }
     if (versus.active) {
       if (S.gameOver && !versus.over) {
-        rumble(1, 1, 450);
+        rumble(0.5, 0.5, 300);
+        sfx('lose');
         versus.over = true;
         versus.won = false;
         versus.ready = false;
@@ -296,6 +402,28 @@ if (typeof document !== 'undefined') {
     syncVersus();
     afterCore();
   }
+  async function summonBot() {
+    ensureAudio();
+    if (!versus.active || !versus.room) {
+      setVersusStatus('先创建对战房间，再召唤 Muse bot 🤖');
+      return;
+    }
+    const paceEl = $('bot-pace');
+    const pace = paceEl ? paceEl.value : '900';
+    setVersusStatus('正在召唤 Muse bot（' + pace + 'ms/块）…');
+    try {
+      const response = await fetch(
+        'cgi-bin/bot.py?room=' + versus.room + '&pace=' + pace);
+      const data = await response.json();
+      if (!data.ok) throw new Error(data.error || 'summon failed');
+      setVersusStatus(data.already
+        ? 'Muse bot 已经在房间里了 🤖'
+        : 'Muse bot 已召唤（' + pace + 'ms/块），等它进房…');
+      sfx('start');
+    } catch (err) {
+      setVersusStatus('召唤 bot 失败：' + err.message);
+    }
+  }
   function leaveVersus() {
     versus.active = false;
     versus.ready = false;
@@ -342,9 +470,11 @@ if (typeof document !== 'undefined') {
         if (event.round !== versus.round && versus.localRound !== 0) continue;
         if (event.type === 'attack' && !versus.over) {
           core.core_add_pending(event.lines, event.hole || 0);
-          rumble(0.7, 0.5, 180);
+          rumble(0.35, 0.25, 120);
+          sfx('incoming');
         } else if (event.type === 'lose' && !versus.over) {
-          rumble(0.6, 0.9, 350);
+          rumble(0.3, 0.45, 250);
+          sfx('win');
           versus.over = true;
           versus.won = true;
           versus.ready = false;
@@ -372,6 +502,7 @@ if (typeof document !== 'undefined') {
         const delay = Math.max(0, data.startAt * 1000 - offset - Date.now());
         const seed = data.seed;
         setVersusStatus('对战开始！');
+        sfx('start');
         setTimeout(() => { if (versus.active) reset(seed); }, delay);
       } else if (data.status === 'playing' && !versus.over &&
                  data.opponentLastSeenAgo != null &&
@@ -380,6 +511,7 @@ if (typeof document !== 'undefined') {
         versus.won = true;
         versus.ready = false;
         core.core_force_game_over();
+        sfx('win');
         queueVersusEvent({ type: 'finished' });
         setVersusStatus('对方掉线，你赢了 🎉');
         showRematch(true);
@@ -578,8 +710,10 @@ if (typeof document !== 'undefined') {
     setPadStatus('🎮 手柄未连接（按任意键唤醒）');
   });
 
-  function act(fn) {
-    enqueue(() => { if (core && !paused) { fn(); afterCore(); } });
+  function act(fn, sound) {
+    enqueue(() => {
+      if (core && !paused) { if (sound) sfx(sound); fn(); afterCore(); }
+    });
   }
   function pollGamepad() {
     const pad = activePad();
@@ -600,11 +734,11 @@ if (typeof document !== 'undefined') {
     // R2 = hold, Options = start/pause.
     if (justPressed(12)) {
       if (!started && !versus.active) enqueue(() => reset());
-      else act(() => core.core_hard_drop());
+      else act(() => core.core_hard_drop(), 'harddrop');
     }
-    if (justPressed(2)) act(() => core.core_rotate(-1));
-    if (justPressed(0)) act(() => core.core_rotate(1));
-    if (justPressed(7)) act(() => core.core_hold());
+    if (justPressed(2)) act(() => core.core_rotate(-1), 'rotate');
+    if (justPressed(0)) act(() => core.core_rotate(1), 'rotate');
+    if (justPressed(7)) act(() => core.core_hold(), 'hold');
     if (justPressed(9)) {
       enqueue(() => {
         if (!started || (S.gameOver && !versus.active)) {
@@ -649,6 +783,7 @@ if (typeof document !== 'undefined') {
   }
 
   document.addEventListener('keydown', e => {
+    ensureAudio();
     if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space']
         .includes(e.code)) {
       e.preventDefault();
@@ -664,10 +799,10 @@ if (typeof document !== 'undefined') {
       case 'ArrowDown': case 'KeyS':
         act(() => core.core_press_down());
         break;
-      case 'ArrowUp': case 'KeyX': act(() => core.core_rotate(1)); break;
-      case 'KeyZ': act(() => core.core_rotate(-1)); break;
-      case 'Space': act(() => core.core_hard_drop()); break;
-      case 'KeyC': act(() => core.core_hold()); break;
+      case 'ArrowUp': case 'KeyX': act(() => core.core_rotate(1), 'rotate'); break;
+      case 'KeyZ': act(() => core.core_rotate(-1), 'rotate'); break;
+      case 'Space': act(() => core.core_hard_drop(), 'harddrop'); break;
+      case 'KeyC': act(() => core.core_hold(), 'hold'); break;
       case 'KeyP':
         enqueue(() => {
           if (started && !S.gameOver && !versus.active) paused = !paused;
@@ -687,15 +822,23 @@ if (typeof document !== 'undefined') {
                         { passive: false });
     el.addEventListener('mousedown', e => { e.preventDefault(); fn(); });
   };
-  bind('btn-left', () => act(() => core.core_move(-1)));
-  bind('btn-right', () => act(() => core.core_move(1)));
+  bind('btn-left', () => act(() => core.core_move(-1), 'move'));
+  bind('btn-right', () => act(() => core.core_move(1), 'move'));
   bind('btn-down', () => act(() => core.core_soft_step()));
-  bind('btn-rotate', () => act(() => core.core_rotate(1)));
-  bind('btn-rotate-ccw', () => act(() => core.core_rotate(-1)));
-  bind('btn-drop', () => act(() => core.core_hard_drop()));
-  bind('btn-hold', () => act(() => core.core_hold()));
-  bind('btn-start', () => enqueue(() => { leaveVersus(); reset(); }));
-  bind('btn-create-room', () => createRoom());
+  bind('btn-rotate', () => act(() => core.core_rotate(1), 'rotate'));
+  bind('btn-rotate-ccw', () => act(() => core.core_rotate(-1), 'rotate'));
+  bind('btn-drop', () => act(() => core.core_hard_drop(), 'harddrop'));
+  bind('btn-hold', () => act(() => core.core_hold(), 'hold'));
+  bind('btn-start', () => { ensureAudio(); sfx('start'); enqueue(() => { leaveVersus(); reset(); }); });
+  bind('btn-summon-bot', () => summonBot());
+  bind('btn-sound', () => {
+    soundOn = !soundOn;
+    localStorage.setItem('tetris-sound', soundOn ? 'on' : 'off');
+    updateSoundButton();
+    if (soundOn) { ensureAudio(); sfx('start'); }
+  });
+  updateSoundButton();
+  bind('btn-create-room', () => { ensureAudio(); createRoom(); });
   bind('btn-join-room', () => {
     const code = ($('room-code').value || '').trim().toUpperCase();
     if (code) joinRoom(code);
@@ -775,7 +918,7 @@ if (typeof document !== 'undefined') {
 
   /* ------------------------------ wasm load ------------------------------ */
   async function loadCore() {
-    const url = 'tetris.wasm?v=18';
+    const url = 'tetris.wasm?v=19';
     const response = await fetch(url);
     try {
       const { instance } = await WebAssembly.instantiateStreaming(
