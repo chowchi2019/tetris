@@ -85,7 +85,7 @@ static const int SCORE_TSPIN[4]  = {400, 800, 1200, 1600};
 static const int SCORE_MINI[4]   = {100, 200, 400, 600};
 static const int ATTACK_NORMAL[5] = {0, 0, 1, 2, 4};
 static const int ATTACK_TSPIN[4]  = {0, 2, 4, 6};
-static const int ATTACK_MINI[4]   = {0, 2, 1, 2}; /* DS: mini single = 2 */
+static const int ATTACK_MINI[4]   = {0, 2, 4, 6}; /* DS: mini single = 2, mini double = 4 */
 static const int COMBO_ATTACK[11] = {0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 5};
 static const int PC_BONUS[5] = {0, 800, 1200, 1800, 2000};
 

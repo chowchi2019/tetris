@@ -775,7 +775,7 @@ if (typeof document !== 'undefined') {
 
   /* ------------------------------ wasm load ------------------------------ */
   async function loadCore() {
-    const url = 'tetris.wasm?v=17';
+    const url = 'tetris.wasm?v=18';
     const response = await fetch(url);
     try {
       const { instance } = await WebAssembly.instantiateStreaming(

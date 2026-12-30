@@ -162,7 +162,7 @@ check('versus attack table (DS mini single = 2)', () => {
   assert.strictEqual(e.t_attack(1, 2, 0, 0, 0), 4);
   assert.strictEqual(e.t_attack(1, 3, 1, 0, 0), 7);
   assert.strictEqual(e.t_attack(2, 1, 0, 0, 0), 2);  // DS rules
-  assert.strictEqual(e.t_attack(2, 2, 0, 0, 0), 1);
+  assert.strictEqual(e.t_attack(2, 2, 0, 0, 0), 4);  // DS rules
   assert.strictEqual(e.t_attack(0, 2, 0, 3, 0), 3);
   assert.strictEqual(e.t_attack(0, 1, 0, 0, 1), 10);
 });

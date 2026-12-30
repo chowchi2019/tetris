@@ -162,7 +162,7 @@ check('versus attack table', () => {
   assert.strictEqual(attackFor({ kind: 'tspin' }, 2, false, 0, false), 4);
   assert.strictEqual(attackFor({ kind: 'tspin' }, 3, true, 0, false), 7);
   assert.strictEqual(attackFor({ kind: 'mini' }, 1, false, 0, false), 2);  // DS rules
-  assert.strictEqual(attackFor({ kind: 'mini' }, 2, false, 0, false), 1);
+  assert.strictEqual(attackFor({ kind: 'mini' }, 2, false, 0, false), 4);  // DS rules
   assert.strictEqual(attackFor(null, 2, false, 3, false), 3);   // double + combo
   assert.strictEqual(attackFor(null, 1, false, 0, true), 10);   // perfect clear
 });

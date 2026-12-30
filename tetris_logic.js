@@ -230,7 +230,7 @@ function shuffledBag(rng) {
 // back-to-back (+1) and combo bonuses. Perfect clear sends 10.
 const ATTACK_NORMAL = [0, 0, 1, 2, 4];
 const ATTACK_TSPIN = [0, 2, 4, 6];
-const ATTACK_MINI = [0, 2, 1, 2];  // DS rules: mini single sends 2 like a TSS
+const ATTACK_MINI = [0, 2, 4, 6];  // DS rules: mini single sends 2 like a TSS, mini double 4 like a TSD
 const COMBO_ATTACK = [0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 5];
 
 function attackFor(spin, lines, b2bBonus, combo, perfectClear) {
